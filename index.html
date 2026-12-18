@@ -106,7 +106,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--mg)}
       <button id="recBtn" class="sec" disabled>Grabar mi chart</button>
       <span id="status" class="note"></span>
     </div>
-    <p class="note">Toca los carriles en la parte baja de la pantalla, o usa las teclas D F J K. En iPhone, quita el modo silencio para escuchar.</p>
+    <p class="note">Toca los carriles en la parte baja de la pantalla, o usa las teclas D F J K L. El carril de la izquierda es el más grave y el de la derecha el más agudo. En iPhone, quita el modo silencio para escuchar.</p>
     <details>
       <summary>Ajustes y chart</summary>
       <div class="set">
@@ -137,7 +137,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--mg)}
 </div>
 
 <div id="ytBox"><div id="ytp"></div></div>
-<div id="pasteOv" class="ov" hidden><div class="box"><h2>Pegar chart</h2><p class="note">Pega el JSON de un chart (formato: notes = [[segundo, carril 0-3], ...]).</p><textarea id="pasteTa"></textarea><button id="pasteOk">Usar este chart</button><button id="pasteNo" class="sec">Cancelar</button><p id="pasteMsg" class="note"></p></div></div>
+<div id="pasteOv" class="ov" hidden><div class="box"><h2>Pegar chart</h2><p class="note">Pega el JSON de un chart (formato: notes = [[segundo, carril 0-4 de grave a agudo], ...]).</p><textarea id="pasteTa"></textarea><button id="pasteOk">Usar este chart</button><button id="pasteNo" class="sec">Cancelar</button><p id="pasteMsg" class="note"></p></div></div>
 <div id="copyOv" class="ov" hidden><div class="box"><h2>Tu chart</h2><p class="note">Selecciona y copia este texto.</p><textarea id="copyTa" readonly></textarea><button id="copyNo">Listo</button></div></div>
 
 <script>
@@ -145,13 +145,13 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--mg)}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('tocadazo:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('tocadazo:'+k,JSON.stringify(v))}catch(e){}}};
-const COL=['#ff2e88','#ffd400','#00d1c1','#ff7a00'];
+const COL=['#ff2e88','#ffd400','#00d1c1','#ff7a00','#4d7cff'];
 const STAGES=[
  {id:'cumple',name:'Cumpleaños en la sala',lvl:'Fácil · 3 carriles',gap:.42,L:3,q:.4,chord:0,speed:1.9},
- {id:'quinta',name:'Pollada en la quinta',lvl:'Normal',gap:.30,L:4,q:.28,chord:0,speed:1.65},
- {id:'bar',name:'Huarique de barrio',lvl:'Medio',gap:.23,L:4,q:.18,chord:.03,speed:1.5},
- {id:'festival',name:'Festival en el parque',lvl:'Difícil',gap:.17,L:4,q:.08,chord:.07,speed:1.3},
- {id:'estadio',name:'Estadio lleno',lvl:'Experto',gap:.12,L:4,q:0,chord:.12,speed:1.12}];
+ {id:'quinta',name:'Pollada en la quinta',lvl:'Normal · 4 carriles',gap:.30,L:4,q:.28,chord:0,speed:1.65},
+ {id:'bar',name:'Huarique de barrio',lvl:'Medio · 5 carriles',gap:.23,L:5,q:.18,chord:.03,speed:1.5},
+ {id:'festival',name:'Festival en el parque',lvl:'Difícil · 5 carriles',gap:.17,L:5,q:.08,chord:.07,speed:1.3},
+ {id:'estadio',name:'Estadio lleno',lvl:'Experto · 5 carriles',gap:.12,L:5,q:0,chord:.12,speed:1.12}];
 const SONGS=[
  {key:'demo',title:'Chela tibia',artist:'Pista original de prueba (incluida)',kind:'demo'},
  {key:'hereje',title:'China Hereje',artist:'Los Romanceros Criollos · suena desde YouTube',kind:'yt',vid:'e63H4BoduyA',dur:187,an:{bpm:120,t0:0,cands:[]}},
@@ -199,7 +199,10 @@ const N=1024,HOP=512;
 const FP=(()=>{const rev=new Uint16Array(N),cos=new Float32Array(N/2),sin=new Float32Array(N/2),win=new Float32Array(N),bits=Math.log2(N);
  for(let i=0;i<N;i++){let r=0;for(let b=0;b<bits;b++)r|=((i>>b)&1)<<(bits-1-b);rev[i]=r;win[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1))}
  for(let i=0;i<N/2;i++){cos[i]=Math.cos(-2*Math.PI*i/N);sin[i]=Math.sin(-2*Math.PI*i/N)}return{rev,cos,sin,win}})();
-function fft(re,im){const{rev,cos,sin}=FP;
+const FPS={};function prep(n){if(FPS[n])return FPS[n];const rev=new Uint16Array(n),cos=new Float32Array(n/2),sin=new Float32Array(n/2),win=new Float32Array(n),bits=Math.log2(n);
+ for(let i=0;i<n;i++){let r=0;for(let b=0;b<bits;b++)r|=((i>>b)&1)<<(bits-1-b);rev[i]=r;win[i]=.5-.5*Math.cos(2*Math.PI*i/(n-1))}
+ for(let i=0;i<n/2;i++){cos[i]=Math.cos(-2*Math.PI*i/n);sin[i]=Math.sin(-2*Math.PI*i/n)}return FPS[n]={rev,cos,sin,win}}
+function fft(re,im){const N=re.length,{rev,cos,sin}=N===1024?FP:prep(N);
  for(let i=0;i<N;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
  for(let size=2;size<=N;size<<=1){const half=size>>1,step=N/size;
   for(let i=0;i<N;i+=size)for(let k=0;k<half;k++){const c=cos[k*step],s=sin[k*step],a=i+k,b=a+half,tr=re[b]*c-im[b]*s,ti=re[b]*s+im[b]*c;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}}
@@ -223,6 +226,14 @@ async function analyze(buf,onProg){
   if(!mx)continue;let sum=0,c=0;
   for(let j=Math.max(0,f-12);j<=Math.min(F-1,f+4);j++){sum+=flux[j];c++}
   const thr=sum/c*1.25;if(v>thr)cands.push({t:(f*HOP+N/2)/sr,s:v-thr,c:cent[f]})}
+ // altura (nota) de cada golpe: espectro de producto armónico entre 70 y 1100 Hz
+ {const M=4096,pr=prep(M),re2=new Float32Array(M),im2=new Float32Array(M),mag=new Float32Array(M/2),kLo=Math.floor(70*M/sr),kHi=Math.ceil(1100*M/sr);
+  for(let ci=0;ci<cands.length;ci++){const o=cands[ci],st0=Math.floor((o.t+.03)*sr-M/2);
+   for(let i=0;i<M;i++){const j=st0+i;re2[i]=(j>=0&&j<n?x[j]:0)*pr.win[i];im2[i]=0}
+   fft(re2,im2);for(let k=0;k<M/2;k++)mag[k]=Math.sqrt(re2[k]*re2[k]+im2[k]*im2[k])+1e-6;
+   let bk=1,bv=-1e9;for(let k=kLo;k<=kHi&&k*3<M/2;k++){const v=Math.log(mag[k])+Math.log(mag[2*k])+.7*Math.log(mag[3*k]);if(v>bv){bv=v;bk=k}}
+   o.p=Math.log2(bk*sr/M);
+   if(ci%200===0){onProg&&onProg(.97);await new Promise(r=>setTimeout(r,0))}}}
  // tempo aproximado (solo para animar al público)
  let mean=0;for(let f=0;f<F;f++)mean+=flux[f];mean/=F||1;
  const od=new Float32Array(F);for(let f=0;f<F;f++)od[f]=Math.max(0,flux[f]-mean);
@@ -242,12 +253,14 @@ function buildChart(an,st){
   for(let j=Math.max(0,i-g+1);j<=Math.min(occ.length-1,i+g-1);j++)if(occ[j]){ok=false;break}
   if(ok){occ[i]=1;keep.push(o)}}
  keep.sort((a,b)=>a.t-b.t);
- const L=st.L,cs=keep.map(o=>o.c).sort((a,b)=>a-b),cuts=[];
- for(let i=1;i<L;i++)cuts.push(cs[Math.floor(i*cs.length/L)]);
+ const L=st.L,hasP=keep.length&&keep[0].p!=null,val=o=>hasP?o.p:o.c;
+ // carril = posición de la nota entre las notas cercanas (±6 s): izquierda grave, derecha aguda
+ const laneOf=i=>{const o=keep[i];let lo=0,eq=0,c=0;for(let j=0;j<keep.length;j++){if(Math.abs(keep[j].t-o.t)>6)continue;c++;const d=val(keep[j])-val(o);if(Math.abs(d)<.04)eq++;else if(d<0)lo++}
+  return Math.min(L-1,Math.floor((lo+eq/2)/c*L))};
  const chordCut=st.chord?pc(1-st.chord):Infinity,notes=[];let p1=-1,p2=-2;
- keep.forEach((o,i)=>{let l=0;while(l<L-1&&o.c>=cuts[l])l++;
-  const dt=i?o.t-keep[i-1].t:9;if(l===p1&&l===p2&&dt<.35)l=(l+1+(i%2))%L;p2=p1;p1=l;
-  notes.push({t:o.t,l});if(o.s>=chordCut&&L>2)notes.push({t:o.t,l:(l+2)%L})});
+ keep.forEach((o,i)=>{let l=laneOf(i);
+  const dt=i?o.t-keep[i-1].t:9;if(l===p1&&l===p2&&dt<.2)l=l<L-1?l+1:l-1;p2=p1;p1=l;
+  notes.push({t:o.t,l});if(o.s>=chordCut&&L>2)notes.push({t:o.t,l:l>=2?l-2:l+2})});
  return notes;
 }
 function thinCustom(notes,st){const out=[];let lastT=-9;const g=st.gap*.7;
@@ -368,19 +381,20 @@ const songs=SONGS.map(s=>({...s}));
 function chartKey(s){return'chart:'+s.key+(s.key==='otra'&&s.fname?':'+s.fname:'')}
 function loadCustom(s){const v=store.get(chartKey(s),null);s.custom=v&&Array.isArray(v.notes)?v.notes.map(([t,l])=>({t,l})):null}
 songs.forEach(loadCustom);
+{const yt=songs.find(x=>x.kind==='yt'),v=store.get('an:'+yt.key,null);if(v&&Array.isArray(v.c)){yt.an={bpm:v.bpm||120,t0:v.t0||0,dur:yt.dur,cands:v.c.map(([t,s,c,p])=>({t,s,c,p}))};yt.anFrom=v.f}}
 function cur(){return songs[selSong]}
 let ytP=null,ytOK=false,ytFail=false,yEst=0,yAt=0,yRaw=-1,yRawAt=0;
 function ready(s){return s.kind==='yt'?ytOK:!!(s.buf&&s.an)}
-function playable(s){return ready(s)&&(s.kind!=='yt'||!!(s.custom&&s.custom.length))}
+function playable(s){return ready(s)&&(s.kind!=='yt'||!!(s.custom&&s.custom.length)||s.an.cands.length>0)}
 function renderSongs(){
  $('songs').innerHTML=songs.map((s,i)=>`<div class="song${i===selSong?' on':''}" data-i="${i}" role="button" tabindex="0">
   <h3>${esc(s.title)}</h3><div class="ar">${esc(s.artist)}</div>
-  ${s.kind==='file'?`<input type="file" accept="audio/*" id="f-${s.key}" aria-label="Archivo de audio para ${esc(s.title)}">`:''}
+  ${s.kind==='yt'?`<label class="ar" for="f-${s.key}">¿Tienes la canción comprada (iTunes, Amazon…)? Elige el archivo y genero las notas de grave a agudo. El audio no se sube ni se guarda; suena desde YouTube.</label><input type="file" accept="audio/*" id="f-${s.key}">`:''}${s.kind==='file'?`<input type="file" accept="audio/*" id="f-${s.key}" aria-label="Archivo de audio para ${esc(s.title)}">`:''}
   <div class="stt" id="st-${s.key}"></div></div>`).join('');
  songs.forEach(updSongStatus);
 }
 function updSongStatus(s){const el=$('st-'+s.key);if(!el)return;
- el.textContent=s.kind==='yt'?(ytOK?(s.custom?`Lista · chart de ${s.custom.length} notas`:'Lista para grabar su chart'):ytFail?'YouTube no se puede mostrar aquí. Abre la versión web del juego.':'Conectando con YouTube…'):s.busy?s.busy:ready(s)?`Lista · ${fmt(s.buf.duration)}${s.fname?' · '+s.fname:''}${s.custom?' · chart grabado':''}`:s.kind==='file'?(s.custom?'Chart grabado listo, falta el audio':'Falta cargar el audio'):'Preparando pista…'}
+ el.textContent=s.kind==='yt'?(ytOK?(s.busy?s.busy:s.an.cands.length?`Lista · notas generadas de tu copia${s.custom&&cfg.useRec?' (usando tu chart grabado)':''}`:s.custom?`Lista · chart de ${s.custom.length} notas`:'Lista para grabar su chart'):ytFail?'YouTube no se puede mostrar aquí. Abre la versión web del juego.':'Conectando con YouTube…'):s.busy?s.busy:ready(s)?`Lista · ${fmt(s.buf.duration)}${s.fname?' · '+s.fname:''}${s.custom?' · chart grabado':''}`:s.kind==='file'?(s.custom?'Chart grabado listo, falta el audio':'Falta cargar el audio'):'Preparando pista…'}
 function fmt(d){const m=Math.floor(d/60),s=Math.round(d%60);return m+':'+String(s).padStart(2,'0')}
 function bestStars(stageId){let b=0;for(const k in prog){const v=prog[k]&&prog[k][stageId];if(v&&v.stars>b)b=v.stars}return b}
 function unlocked(i){return cfg.unlock||i===0||bestStars(STAGES[i-1].id)>=2}
@@ -404,7 +418,11 @@ $('songs').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;con
 $('songs').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('song')){e.preventDefault();selSong=+e.target.dataset.i;refresh()}});
 $('songs').addEventListener('change',async e=>{const inp=e.target;if(inp.type!=='file'||!inp.files[0])return;
  const s=songs.find(x=>'f-'+x.key===inp.id),f=inp.files[0];selSong=songs.indexOf(s);
- s.busy='Leyendo archivo…';s.buf=null;s.an=null;s.charts={};s.fname=f.name;if(s.key==='otra'){s.title=f.name.replace(/\.[^.]+$/,'');loadCustom(s)}
+ s.busy='Leyendo archivo…';s.charts={};if(s.kind==='yt'){refresh();try{const ab=await f.arrayBuffer(),bf=await new Promise((res,rej)=>{const p=getAC().decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)});
+  const an=await analyze(bf,p=>{s.busy=`Analizando notas… ${Math.round(p*100)}%`;updSongStatus(s)});s.an={...an,dur:s.dur};s.anFrom=f.name;s.busy=null;
+  store.set('an:'+s.key,{f:f.name,bpm:an.bpm,t0:an.t0,c:an.cands.map(o=>[+o.t.toFixed(3),+o.s.toFixed(3),+o.c.toFixed(2),+(o.p||0).toFixed(3)])});
+  if(Math.abs(bf.duration-s.dur)>3)s.busy=`Ojo: tu archivo dura ${fmt(bf.duration)} y el video ${fmt(s.dur)}; puede ser otra versión.`}catch(err){s.busy='No pude leer ese archivo. Prueba con MP3, M4A o WAV.'}refresh();return}
+ s.buf=null;s.an=null;s.fname=f.name;if(s.key==='otra'){s.title=f.name.replace(/\.[^.]+$/,'');loadCustom(s)}
  refresh();
  try{const ab=await f.arrayBuffer();const a=getAC();
   s.buf=await new Promise((res,rej)=>{const p=a.decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)});
@@ -420,14 +438,14 @@ $('useRec').addEventListener('change',e=>{cfg.useRec=e.target.checked;store.set(
 function chartFor(s,st){if(cfg.useRec&&s.custom&&s.custom.length)return thinCustom(s.custom,st);
  s.charts=s.charts||{};if(!s.charts[st.id])s.charts[st.id]=buildChart(s.an,st);return s.charts[st.id]}
 function exportJSON(s){const notes=s.custom||(s.an&&s.an.cands.length?buildChart(s.an,{...STAGES[4],gap:.12,q:0,chord:0}):[]);
- return JSON.stringify({juego:'Tocadazo',cancion:s.title,duracion:s.dur||(s.buf?+s.buf.duration.toFixed(2):null),youtube:s.vid||undefined,nota:'notes = [segundo desde el inicio del audio, carril 0-3]',notes:notes.map(n=>[+n.t.toFixed(3),n.l])})}
+ return JSON.stringify({juego:'Tocadazo',cancion:s.title,duracion:s.dur||(s.buf?+s.buf.duration.toFixed(2):null),youtube:s.vid||undefined,nota:'notes = [segundo desde el inicio del audio, carril 0-4, de grave a agudo]',notes:notes.map(n=>[+n.t.toFixed(3),n.l])})}
 $('copyBtn').addEventListener('click',()=>{const j=exportJSON(cur());const fb=()=>{$('copyTa').value=j;$('copyOv').hidden=false;$('copyTa').select()};
  try{navigator.clipboard.writeText(j).then(()=>{$('status').textContent='Chart copiado.'},fb)}catch(e){fb()}});
 $('copyNo').addEventListener('click',()=>$('copyOv').hidden=true);
 $('pasteBtn').addEventListener('click',()=>{$('pasteTa').value='';$('pasteMsg').textContent='';$('pasteOv').hidden=false});
 $('pasteNo').addEventListener('click',()=>$('pasteOv').hidden=true);
 $('pasteOk').addEventListener('click',()=>{try{let v=JSON.parse($('pasteTa').value);const arr=Array.isArray(v)?v:v.notes;
- const notes=arr.map(n=>Array.isArray(n)?{t:+n[0],l:+n[1]}:{t:+n.t,l:+n.l}).filter(n=>isFinite(n.t)&&n.t>=0&&[0,1,2,3].includes(n.l));
+ const notes=arr.map(n=>Array.isArray(n)?{t:+n[0],l:+n[1]}:{t:+n.t,l:+n.l}).filter(n=>isFinite(n.t)&&n.t>=0&&[0,1,2,3,4].includes(n.l));
  if(!notes.length)throw 0;const s=cur();s.custom=notes;store.set(chartKey(s),{notes:notes.map(n=>[n.t,n.l])});$('pasteOv').hidden=true;refresh()}
  catch(e){$('pasteMsg').textContent='No reconozco ese formato. Debe tener notes = [[segundo, carril], ...].'}});
 $('clearBtn').addEventListener('click',()=>{const s=cur();s.custom=null;try{localStorage.removeItem('tocadazo:'+chartKey(s))}catch(e){}refresh()});
@@ -447,7 +465,7 @@ function songTime(){if(G.yt)return ytTime()-cfg.off/1000;return ac.currentTime-G
 function startGame(rec){
  const s=cur(),st=STAGES[selStage],a=getAC();a.resume&&a.resume();
  const notes=rec?[]:chartFor(s,st);
- G={s,st,rec,yt:false,notes:notes.map(n=>({t:n.t,l:n.l,h:0})),L:rec?4:st.L,score:0,combo:0,maxc:0,cnt:{p:0,g:0,o:0,m:0},mood:50,fb:null,press:[-9,-9,-9,-9],bursts:[],i0:0,startAt:a.currentTime+2.4,dur:s.buf?s.buf.duration:s.dur,recNotes:[],paused:false,end:false};
+ G={s,st,rec,yt:false,notes:notes.map(n=>({t:n.t,l:n.l,h:0})),L:rec?5:st.L,score:0,combo:0,maxc:0,cnt:{p:0,g:0,o:0,m:0},mood:50,fb:null,press:[-9,-9,-9,-9,-9],bursts:[],i0:0,startAt:a.currentTime+2.4,dur:s.buf?s.buf.duration:s.dur,recNotes:[],paused:false,end:false};
  if(src)try{src.stop()}catch(e){}
  if(s.kind==='yt'){G.yt=true;G.dur=s.dur;G.t0=performance.now();yEst=0;yAt=performance.now();yRaw=-1;ytP.seekTo(0,true);ytP.playVideo();$('ytBox').classList.add('on')}
  else{src=a.createBufferSource();src.buffer=s.buf;src.connect(a.destination);src.start(G.startAt)}
@@ -526,7 +544,7 @@ $('quit').addEventListener('click',()=>{ac.resume();toMenu()});
 $('restart').addEventListener('click',()=>{const r=G.rec;ytStop();ac.resume().then?ac.resume().then(()=>startGame(r)):startGame(r)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 cv.addEventListener('pointerdown',e=>{if(!G)return;e.preventDefault();const r=cv.getBoundingClientRect(),gm=geom(),x=e.clientX-r.left,u=(x-(gm.cx-gm.wb/2))/gm.wb;press(Math.max(0,Math.min(G.L-1,Math.floor(u*G.L))))});
-const KEYS={d:0,f:1,j:2,k:3};
+const KEYS={d:0,f:1,j:2,k:3,l:4};
 addEventListener('keydown',e=>{if(!G||e.repeat)return;if(e.key==='Escape'||e.key===' '){e.preventDefault();G.paused?resume():pause();return}const l=KEYS[e.key.toLowerCase()];if(l!=null)press(l)});
 $('playBtn').addEventListener('click',()=>startGame(false));
 $('recBtn').addEventListener('click',()=>startGame(true));
