@@ -120,8 +120,6 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--mg)}
         <label for="off">Latencia del audio: <b id="offV">0 ms</b>
           <input type="range" id="off" min="-250" max="250" step="5" value="0"></label>
         <p class="note">Si sientes que las notas llegan antes que la música (por ejemplo con audífonos bluetooth), sube este valor.</p>
-        <label for="gtr">Volumen de tu guitarra: <b id="gtrV"></b>
-          <input type="range" id="gtr" min="0" max="100" step="5"></label>
         <label><input type="checkbox" id="unlock"> Desbloquear todos los escenarios (para enseñar el demo)</label>
         <label><input type="checkbox" id="useRec" checked> Usar mi chart grabado cuando exista</label>
         <p class="note" id="chartInfo"></p>
@@ -162,10 +160,10 @@ const STAGES=[
  {id:'festival',name:'Festival en el parque',sub:'Escenario grande'},
  {id:'estadio',name:'Estadio lleno',sub:'Linternas hasta arriba'}];
 const DIFFS=[
- {id:'facil',name:'Fácil',info:'4 carriles · las notas principales de la guitarra',L:4,gap:.6,q:.55,chord:0,speed:1.9},
- {id:'medio',name:'Medio',info:'4 carriles · más notas',L:4,gap:.38,q:.35,chord:0,speed:1.7},
- {id:'dificil',name:'Difícil',info:'5 carriles · más notas y algunos acordes',L:5,gap:.25,q:.2,chord:.03,speed:1.5},
- {id:'experto',name:'Experto',info:'5 carriles · casi toda la guitarra',L:5,gap:.16,q:.08,chord:.06,speed:1.35}];
+ {id:'facil',name:'Fácil',info:'4 carriles · las notas principales de la guitarra',L:4,gap:.55,q:.25,chord:0,speed:1.9},
+ {id:'medio',name:'Medio',info:'4 carriles · más notas',L:4,gap:.33,q:.1,chord:0,speed:1.7},
+ {id:'dificil',name:'Difícil',info:'5 carriles · punteos y arpegios simplificados',L:5,gap:.2,q:.03,chord:.03,speed:1.5},
+ {id:'experto',name:'Experto',info:'5 carriles · punteos y arpegios casi completos',L:5,gap:.11,q:0,chord:.06,speed:1.35}];
 const SONGS=[
  {key:'demo',title:'Chela tibia',artist:'Pista original de prueba (incluida)',kind:'demo'},
  {key:'hereje',title:'China Hereje',artist:'Los Romanceros Criollos · suena desde YouTube',kind:'yt',vid:'e63H4BoduyA',dur:187,an:{bpm:120,t0:0,cands:[]}},
@@ -451,7 +449,6 @@ $('songs').addEventListener('change',async e=>{const inp=e.target;if(inp.type!==
  refresh()});
 $('stages').addEventListener('click',e=>{const c=e.target.closest('.stage');if(!c)return;const i=+c.dataset.i;if(!unlocked(i))return;selStage=i;refresh()});
 $('off').value=cfg.off;$('offV').textContent=cfg.off+' ms';$('unlock').checked=cfg.unlock;$('useRec').checked=cfg.useRec;
-$('gtr').value=cfg.gtr;$('gtrV').textContent=cfg.gtr+'%';$('gtr').addEventListener('input',e=>{cfg.gtr=+e.target.value;$('gtrV').textContent=cfg.gtr+'%';store.set('cfg',cfg)});
 $('off').addEventListener('input',e=>{cfg.off=+e.target.value;$('offV').textContent=cfg.off+' ms';store.set('cfg',cfg)});
 $('unlock').addEventListener('change',e=>{cfg.unlock=e.target.checked;store.set('cfg',cfg);refresh()});
 $('useRec').addEventListener('change',e=>{cfg.useRec=e.target.checked;store.set('cfg',cfg)});
@@ -519,13 +516,13 @@ function pluck(m,dur){try{const a=ac,s=a.createBufferSource(),gn=a.createGain(),
  const t=a.currentTime,end=t+Math.max(.5,(dur||0)+.35);gn.gain.setValueAtTime(cfg.gtr/100*.55,t);gn.gain.exponentialRampToValueAtTime(.0001,end);s.connect(fl);fl.connect(gn);gn.connect(a.destination);s.start(t);s.stop(end+.05)}catch(e){}}
 let duckT=0;function duck(){if(!G)return;duckT=performance.now()+450;if(G.yt){try{ytP.setVolume(30)}catch(e){}}else if(mus)mus.gain.setTargetAtTime(.3,ac.currentTime,.02)}
 function unduck(){if(G&&duckT&&performance.now()>duckT){duckT=0;if(G.yt){try{ytP.setVolume(100)}catch(e){}}else if(mus)mus.gain.setTargetAtTime(1,ac.currentTime,.05)}}
-function sfxMiss(){duck();try{const a=ac,o=a.createOscillator(),gn=a.createGain();o.type='square';o.frequency.value=90;gn.gain.setValueAtTime(.06,a.currentTime);gn.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.12);o.connect(gn);gn.connect(a.destination);o.start();o.stop(a.currentTime+.13)}catch(e){}}
+function sfxMiss(){duck();return;try{const a=ac,o=a.createOscillator(),gn=a.createGain();o.type='square';o.frequency.value=90;gn.gain.setValueAtTime(.06,a.currentTime);gn.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.12);o.connect(gn);gn.connect(a.destination);o.start();o.stop(a.currentTime+.13)}catch(e){}}
 function press(l){if(!G||G.paused||G.end||l>=G.L)return;const t=songTime();G.press[l]=performance.now();
  if(G.rec){if(t>=(G.yt?.15:0)&&t<=G.dur)G.recNotes.push({t:+t.toFixed(3),l});G.bursts.push({l,at:performance.now()});return}
  let best=null,bd=9;for(let i=G.i0;i<G.notes.length;i++){const n=G.notes[i];if(n.t-t>.16)break;if(n.h||n.l!==l)continue;const d=Math.abs(n.t-t);if(d<=.15&&d<bd){bd=d;best=n}}
  if(!best){const near=G.notes.slice(G.i0,G.i0+12).some(n=>!n.h&&Math.abs(n.t-t)<.4);if(near)badPress()}
  if(best){const k=bd<=.05?'p':bd<=.095?'g':'o';best.h=1;G.cnt[k]++;G.combo++;G.maxc=Math.max(G.maxc,G.combo);
-  G.score+={p:100,g:70,o:40}[k]*mult();G.mood=Math.min(100,G.mood+(k==='p'?2.4:1.6));pluck(best.m,best.d);G.fb={k,at:performance.now()};G.bursts.push({l,at:performance.now()});if(best.d)G.hold[l]={n:best,end:best.t+best.d,last:t}}}
+  G.score+={p:100,g:70,o:40}[k]*mult();G.mood=Math.min(100,G.mood+(k==='p'?2.4:1.6));G.fb={k,at:performance.now()};G.bursts.push({l,at:performance.now()});if(best.d)G.hold[l]={n:best,end:best.t+best.d,last:t}}}
 function release(l){if(G&&G.hold[l])G.hold[l]=null}
 function badPress(){if(G&&!G.rec){G.combo=0;duck()}}
 function mult(){return 1+Math.min(3,Math.floor(G.combo/10))}
@@ -557,7 +554,7 @@ function draw(t){const g=g2,gm=geom(),an=G.s.an,now=performance.now();
   g.fillStyle=dead?'#666':COL[n.l];g.beginPath();g.ellipse(x,p.y,r,r*.62,0,0,7);g.fill();
   g.fillStyle='rgba(255,255,255,.75)';g.beginPath();g.ellipse(x-r*.25,p.y-r*.2,r*.34,r*.15,0,0,7);g.fill()}
  G.bursts=G.bursts.filter(b=>now-b.at<300);for(const b of G.bursts){const k=(now-b.at)/300,x=gm.cx+((b.l+.5)/L-.5)*hp.w;g.globalAlpha=1-k;g.strokeStyle=COL[b.l];g.lineWidth=3;g.beginPath();g.ellipse(x,hp.y,lw*(.4+k*.5),lw*(.25+k*.3),0,0,7);g.stroke();g.globalAlpha=1}
- if(G.fb&&now-G.fb.at<550){const [w,c]=WORDS[G.fb.k],k=(now-G.fb.at)/550;g.globalAlpha=1-k*k;g.fillStyle=c;g.font=`${Math.round(Math.min(CW*.09,40))}px Bungee`;g.textAlign='center';g.strokeStyle='#000';g.lineWidth=5;g.strokeText(w,gm.cx,hp.y-lw*1.2-k*20);g.fillText(w,gm.cx,hp.y-lw*1.2-k*20);g.globalAlpha=1}
+ if(G.fb&&now-G.fb.at<550){const [w,c]=WORDS[G.fb.k],k=(now-G.fb.at)/550;g.globalAlpha=1-k*k;g.fillStyle=c;const fp=P(gm,.55),room=gm.cx-fp.w/2-10;let fs=Math.min(CW*.06,30);g.font=`${fs}px Bungee`;const tw=g.measureText(w).width;if(tw>room){fs=Math.max(11,fs*room/tw);g.font=`${fs}px Bungee`}g.textAlign='right';g.strokeStyle='#000';g.lineWidth=4;const fy=fp.y-k*14;g.strokeText(w,gm.cx-fp.w/2-10,fy);g.fillText(w,gm.cx-fp.w/2-10,fy);g.globalAlpha=1}
  if(t<0&&!G.yt){g.fillStyle='#fff';g.font=`${Math.round(Math.min(CW*.2,90))}px Bungee`;g.textAlign='center';g.strokeStyle='#000';g.lineWidth=7;const s=String(Math.ceil(-t));g.strokeText(s,gm.cx,CH*.56);g.fillText(s,gm.cx,CH*.56);
   g.font=`${Math.round(Math.min(CW*.055,24))}px Bungee`;const sub=G.rec?'Grabando: toca al ritmo':G.st.name;g.lineWidth=5;g.strokeText(sub,gm.cx,CH*.64);g.fillText(sub,gm.cx,CH*.64)}
  if(G.yt&&!G.paused&&ytP.getPlayerState()!==1&&performance.now()-G.t0>2500){g.fillStyle='#fff';g.font=`${Math.round(Math.min(CW*.05,22))}px Bungee`;g.textAlign='center';g.strokeStyle='#000';g.lineWidth=5;g.strokeText('Si no suena, toca el video',gm.cx,CH*.6);g.fillText('Si no suena, toca el video',gm.cx,CH*.6)}
